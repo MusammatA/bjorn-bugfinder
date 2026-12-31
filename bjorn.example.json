@@ -1,0 +1,24 @@
+{
+  "github_user": "your-github-username",
+  "languages": ["Python", "JavaScript", "TypeScript"],
+  "targets": [
+    {"repo": "owner/a-project-you-use", "focus": "what you use it for, so the hunter looks where you would hit bugs"}
+  ],
+  "never_target": [],
+  "discovery": {"enabled": true, "min_stars": 150, "max_idle_days": 30, "max_new_per_round": 40},
+  "limits": {"candidates_per_hunt": 3, "agent_timeout_seconds": 2700, "max_fix_lines": 400},
+  "posting": {
+    "auto_post": false,
+    "max_open_prs_per_repo": 1,
+    "max_prs_per_day": 2,
+    "ai_disclosure": true
+  },
+  "agents": {
+    "hunter":  {"command": ["claude", "-p", "--model", "opus", "--permission-mode", "acceptEdits", "--output-format", "json"]},
+    "checker": {"command": ["claude", "-p", "--model", "sonnet", "--permission-mode", "acceptEdits", "--output-format", "json"]},
+    "judge":   {"command": ["claude", "-p", "--model", "opus", "--output-format", "json"]},
+    "fast":    {"command": ["claude", "-p", "--model", "haiku", "--output-format", "json"]},
+    "coder":   {"command": ["claude", "-p", "--model", "opus", "--permission-mode", "acceptEdits", "--output-format", "json"]}
+  },
+  "report": {"email": null}
+}

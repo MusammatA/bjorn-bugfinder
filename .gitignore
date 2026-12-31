@@ -1,0 +1,8 @@
+bjorn.json
+state/
+reports/
+logs/
+work/
+__pycache__/
+*.egg-info/
+.env
