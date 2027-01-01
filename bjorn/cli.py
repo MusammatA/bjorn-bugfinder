@@ -1,4 +1,4 @@
-"""bjorn <command>: discover | hunt [repo] | fix | send <id> | run | status | report"""
+"""bjorn <command>: discover | hunt [repo] | fix | send <id> | check | run | status | report"""
 import argparse
 
 from . import __version__
@@ -40,6 +40,7 @@ def main():
     sub.add_parser("fix", help="gate new bugs, then write, test and review a fix for the best approved one")
     s = sub.add_parser("send", help="open the pull request for a ready fix (always within the posting limits)")
     s.add_argument("id")
+    sub.add_parser("check", help="look for waiting reviewers, merges and closures (quick, no AI: schedule it every 30 minutes)")
     sub.add_parser("run", help="one full cycle (put this on a schedule)")
     sub.add_parser("status", help="what Bjorn has found and where each bug is")
     sub.add_parser("report", help="write this week's report now")
@@ -61,6 +62,9 @@ def main():
     elif a.cmd == "send":
         from .post import post_ready
         post_ready(force_id=a.id)
+    elif a.cmd == "check":
+        from .post import check_outcomes
+        check_outcomes()
     elif a.cmd == "run":
         run_once()
     elif a.cmd == "status":

@@ -7,7 +7,8 @@ Bjorn assumes it is wrong until it can prove otherwise. Every bug has to survive
 ```
 discover ─▶ hunt ─▶ verify (4 checks) ─▶ release gate ─▶ fix + test + review ─▶ pre-post check ─▶ pull request
                                                                                                        │
-                                     weekly report ◀── merged / closed / review comments ◀─────────────┘
+                          weekly report ◀── merged / closed ◀ ─────────────────────────────────────────┤
+                          urgent alert  ◀── reviewer waiting ◀ ────────────────────────────────────────┘
 ```
 
 ## How a bug earns a pull request
@@ -48,7 +49,21 @@ There are two rounds at most, then Bjorn gives up.
 
 ## Quiet by default
 
-Bjorn writes one weekly report to `reports/`, which you can also have emailed: accepted contributions first, then the fixes it sent and the numbers. It alerts you right away only when a person needs to act, meaning a maintainer (not a bot) requests changes or objects to a pull request. Alerts go to `reports/URGENT.md` and, if configured, email.
+Bjorn writes one weekly report to `reports/`, which you can also have emailed: accepted contributions first, then the fixes it sent and the numbers. Everything else waits for that report, except emergencies.
+
+## Emergencies are reported right away
+
+An emergency is anything where a person is waiting for you:
+- a reviewer (not a bot) commented, asked a question or requested changes, and nobody has answered since
+- someone objects to a pull request, calls it spam, or mentions a ban
+
+Alerts go to `reports/URGENT.md` and, if configured, email. Each comment is reported once, and a failed email is tried again on the next check. Silence makes reviewers give up on good fixes, so run `bjorn check` every 30 minutes. It is quick and uses no AI:
+
+```
+*/30 * * * * cd ~/bjorn && bjorn check
+```
+
+Bjorn tells you what the reviewer said. Answering is up to you.
 
 ## Install
 
@@ -73,6 +88,7 @@ bjorn hunt                 # hunt the next project in rotation
 bjorn fix                  # fix the best approved bug (write, test, review)
 bjorn status               # what was found, what's ready, what was held and why
 bjorn send <id>            # open the pull request for a ready fix
+bjorn check                # any reviewer waiting? anything merged or closed? (quick, no AI)
 bjorn run                  # one full cycle; put this on a schedule (cron, launchd)
 bjorn report               # write this week's report now
 ```

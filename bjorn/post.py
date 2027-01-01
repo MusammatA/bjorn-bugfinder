@@ -88,9 +88,16 @@ def post_ready(force_id=None):
         post(b)
 
 
+def inline_comments(pr_url):
+    """Comments reviewers left on single lines of the diff; `gh pr view` does not include them."""
+    repo, number = re.search(r"github\.com/([^/]+/[^/]+)/pull/(\d+)", pr_url).groups()
+    return [{"author": {"login": (c.get("user") or {}).get("login", "")}, "body": c.get("body"), "createdAt": c.get("created_at")}
+            for c in ghj("api", f"repos/{repo}/pulls/{number}/comments?per_page=100") or []]
+
+
 def check_outcomes():
-    """Track merged/closed pull requests, and flag reviews that need a human now."""
-    from .report import emergency, human_flags
+    """Track merged/closed pull requests. A reviewer waiting for an answer is an emergency: the owner hears about it right away."""
+    from .report import emergency, human_flags, unanswered
     bugs = load_bugs()
     for b in bugs:
         if b["status"] != "pr opened":
@@ -101,8 +108,15 @@ def check_outcomes():
             log(f"merged: {b['pr_url']}")
         elif j.get("state") == "CLOSED":
             b["status"], b["closed_on"] = "pr closed", TODAY
-        flags = human_flags(j.get("comments", []) + j.get("reviews", []))
-        if flags:
+        said = j.get("comments", []) + j.get("reviews", []) + inline_comments(b["pr_url"])
+        flags, waiting = human_flags(said), unanswered(said, cfg()["github_user"]) if b["status"] == "pr opened" else []
+        if waiting:
+            last = waiting[-1]
+            emergency(f"waiting:{b['pr_url']}:{last.get('createdAt') or last.get('submittedAt')}", f"a reviewer is waiting on {b['repo']}",
+                      [b["title"], b["pr_url"], "", "What they said:"]
+                      + [f"  {c['author']['login']}: {(c.get('body') or '').strip()[:600] or 'asked for changes'}" for c in waiting[-5:]]
+                      + ["", "Please answer them, and update the pull request if they asked for a change."])
+        elif flags:
             emergency(f"flag:{b['pr_url']}", f"a maintainer raised a concern on {b['repo']}",
                       [b["pr_url"], "", "What they said:"] + [f"  {t[:400]}" for t in flags[-3:]])
         elif j.get("reviewDecision") == "CHANGES_REQUESTED" and b["status"] == "pr opened":

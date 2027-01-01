@@ -1,10 +1,14 @@
 import os
+import pathlib
+import tempfile
 import unittest
+from unittest import mock
 
 os.environ.setdefault("BJORN_HOME", os.path.dirname(__file__))
 from bjorn.discover import AI_BAN          # noqa: E402
 from bjorn.gate import release_gate        # noqa: E402
-from bjorn.report import human_flags       # noqa: E402
+from bjorn import report                   # noqa: E402
+from bjorn.report import human_flags, unanswered   # noqa: E402
 
 FULL = ["sandboxed repro run", "independent check", "duplicate search", "adversarial review"]
 
@@ -42,6 +46,42 @@ class Rules(unittest.TestCase):
                  {"author": {"login": "maintainer"}, "body": "Thanks, looks good."},
                  {"author": {"login": "maintainer2"}, "body": "This looks AI-generated, please stop opening these."}]
         self.assertEqual([f.split(":")[0] for f in human_flags(items)], ["maintainer2"])
+
+
+class Waiting(unittest.TestCase):
+    def c(self, who, when, body="please change this", **kw):
+        return {"author": {"login": who}, "createdAt": when, "body": body, **kw}
+
+    def who(self, *items):
+        return [c["author"]["login"] for c in unanswered(list(items), "Me")]
+
+    def test_waiting_until_answered(self):
+        self.assertEqual(self.who(self.c("rev", "2026-01-02")), ["rev"])
+        self.assertEqual(self.who(self.c("rev", "2026-01-02"), self.c("me", "2026-01-03")), [])
+        self.assertEqual(self.who(self.c("me", "2026-01-03"), self.c("rev", "2026-01-04")), ["rev"])
+
+    def test_bots_and_empty_approvals_do_not_count(self):
+        self.assertEqual(self.who(self.c("codecov", "2026-01-02"), self.c("rev", "2026-01-02", "", state="APPROVED")), [])
+        self.assertEqual(self.who({"author": {"login": "rev"}, "submittedAt": "2026-01-02", "body": "", "state": "CHANGES_REQUESTED"}), ["rev"])
+
+    def test_alert_is_retried_when_email_fails_and_sent_once(self):
+        store, sent, down = {}, [], [True]
+
+        def send(subject, text):
+            if down[0]:
+                raise OSError("mail server down")
+            sent.append(subject)
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.multiple(report, REPORTS=pathlib.Path(tmp), send_email=send, log=lambda m: None,
+                                    load=lambda n, d: dict(store), save=lambda n, v: store.update(v)):
+            report.emergency("k", "s", ["text"])
+            self.assertEqual(sent, [])
+            down[0] = False
+            report.emergency("k", "s", ["text"])
+            report.emergency("k", "s", ["text"])
+            self.assertEqual(len(sent), 1)
+            self.assertEqual((pathlib.Path(tmp) / "URGENT.md").read_text().count("## "), 1)
 
 
 if __name__ == "__main__":
